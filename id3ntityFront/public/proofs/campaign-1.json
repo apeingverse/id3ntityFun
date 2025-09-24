@@ -1,0 +1,20 @@
+{
+  "questId": 1,
+  "root": "0x31e068aa93312e447e1c7629da4e5e0a6eb64a1f086dd20e1e9c1820f8b341d8",
+  "leaves": {
+    "0xe517f5274a21c74ae230d99010ad11992d0e836b": {
+      "index": 0,
+      "amount": "100000000000000000000",
+      "proof": [
+        "0x9804c5766ca64f0994668e93eb072f82306862e416fa7a4f394b9a8534dec915"
+      ]
+    },
+    "0x870d405b63a92e9631996c78b878a9a4ca9ab115": {
+      "index": 1,
+      "amount": "100000000000000000000",
+      "proof": [
+        "0xabbc4dac5271554d30e6976af6fbbd4023a09952cc961a4bb32f2ed2b5ee8136"
+      ]
+    }
+  }
+}

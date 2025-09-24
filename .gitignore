@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Frontend (Next.js)
+id3ntityFront/node_modules/
+id3ntityFront/.next/
+id3ntityFront/out/
+id3ntityFront/coverage/
+id3ntityFront/.env*
+
+# Backend (for later)
+id3ntityBack/.venv/
+id3ntityBack/__pycache__/
+id3ntityBack/*.pyc
+id3ntityBack/.env*
+
+# Editors
+.vscode/
+.idea/
