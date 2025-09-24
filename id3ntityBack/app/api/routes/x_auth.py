@@ -1,0 +1,126 @@
+# app/api/routes/auth_x.py
+
+from fastapi import APIRouter, Query, HTTPException, Response, Request, Depends
+from fastapi.responses import RedirectResponse, JSONResponse
+import httpx, os, hashlib, base64, secrets
+from urllib.parse import quote
+
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.security.jwttoken import verify_access_token
+from app.models.users import User
+
+router = APIRouter(prefix="/auth/x", tags=["Auth – X Test"])
+
+CLIENT_ID = os.getenv("X_API_KEY")           # Twitter Client ID
+CLIENT_SECRET = os.getenv("X_API_KEY_SECRET")  # Twitter Client Secret
+REDIRECT_URI = os.getenv("X_REDIRECT_URI")
+
+TOKEN_URL = "https://api.twitter.com/2/oauth2/token"
+USERINFO_URL = "https://api.twitter.com/2/users/me"
+
+SCOPES = "tweet.read users.read offline.access"
+
+
+def generate_pkce_pair():
+    """Generate code_verifier and code_challenge"""
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(code_verifier.encode()).digest()
+    ).decode().rstrip("=")
+    return code_verifier, code_challenge
+
+
+@router.get("/login")
+def x_login(response: Response):
+    code_verifier, code_challenge = generate_pkce_pair()
+
+    print("🛠️ Debug - Generated PKCE:")
+    print("   code_verifier:", code_verifier)
+    print("   code_challenge:", code_challenge)
+
+    # Store verifier in secure HTTP-only cookie
+    response = RedirectResponse(
+        url=(
+            "https://twitter.com/i/oauth2/authorize"
+            f"?response_type=code"
+            f"&client_id={CLIENT_ID}"
+            f"&redirect_uri={quote(REDIRECT_URI, safe='')}"
+            f"&scope={SCOPES.replace(' ', '%20')}"
+            f"&state=test_state"
+            f"&code_challenge={code_challenge}"
+            f"&code_challenge_method=S256"
+        )
+    )
+    response.set_cookie(
+        key="code_verifier",
+        value=code_verifier,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=300,  # 5 minutes
+    )
+
+    print("🔗 Redirecting user to Twitter OAuth URL...")
+    return response
+
+
+@router.get("/callback")
+def x_callback(
+    request: Request,
+    code: str = Query(...),
+    state: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    code_verifier = request.cookies.get("code_verifier")
+    if not code_verifier:
+        raise HTTPException(status_code=400, detail="Missing code_verifier (cookie not found)")
+
+    # Exchange code for access token
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": REDIRECT_URI,
+        "code_verifier": code_verifier,
+    }
+    basic_auth = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
+    headers = {
+        "Authorization": f"Basic {basic_auth}",
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+
+    with httpx.Client() as client:
+        resp = client.post(TOKEN_URL, data=data, headers=headers)
+        if resp.status_code != 200:
+            raise HTTPException(status_code=resp.status_code, detail=resp.json())
+        access_token = resp.json().get("access_token")
+
+        # Fetch X user profile
+        headers = {"Authorization": f"Bearer {access_token}"}
+        resp_user = client.get(
+            USERINFO_URL,
+            headers=headers,
+            params={"user.fields": "profile_image_url,username"},
+        )
+        if resp_user.status_code != 200:
+            raise HTTPException(status_code=resp_user.status_code, detail=resp_user.json())
+        user_data = resp_user.json().get("data", {})
+
+    # Verify our own JWT from cookie
+    jwt_token = request.cookies.get("access_token")
+    if not jwt_token:
+        raise HTTPException(status_code=401, detail="Missing app JWT cookie")
+
+    payload = verify_access_token(jwt_token)
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid app token")
+
+    # Update user
+    user = db.query(User).filter(User.id == user_id).first()
+    if user:
+        user.username = user_data.get("username")
+        user.profile_photo_url = user_data.get("profile_image_url")
+        db.commit()
+
+    return {"msg": "✅ Successfully connected"}

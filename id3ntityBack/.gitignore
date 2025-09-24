@@ -1,0 +1,66 @@
+# ---- Python / FastAPI ----
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.eggs/
+.build/
+dist/
+pip-wheel-metadata/
+
+# Virtual envs
+.venv/
+venv/
+ENV/
+env/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Byte-compiled / logs
+*.log
+*.sqlite3
+
+# Coverage / testing
+.coverage
+htmlcov/
+.tox/
+.nox/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example   # keep a template in git
+secrets.json
+*.pem
+*.key
+
+# Docker (if you later add it)
+docker-compose.override.yml
+.env.docker.local
+
+# Node stuff (if any tooling exists)
+node_modules/
+
+# Alembic
+# Keep migrations in git so Render can migrate!
+# (do NOT ignore migrations if you use Alembic)
+# alembic/versions/*.py  <-- keep these tracked
+alembic.ini
+
+# Frontend build (if you have a SPA folder)
+build/
+.venv/
+
+
+# Ignore keys folder
+app/keys/app/keys/
